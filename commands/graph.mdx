@@ -3,7 +3,7 @@ title: "graph"
 description: "Visualize the branch stack tree"
 ---
 
-`gx graph` displays a tree visualization of all branches and their parent-child relationships, with status indicators for the current branch, merged branches, and orphaned branches.
+`gx graph` displays a tree visualization of all branches and their parent-child relationships, with status indicators for the current branch, merged branches and how far each branch is ahead of or behind its parent.
 
 ## Usage
 
@@ -23,9 +23,6 @@ Branch Stack:
 `-- develop
     `-- feature/dashboard  (+5/-2)
 
-Orphaned Branches:
-`-- old-experiment  ! orphaned
-
 Legend: * current branch  + merged  (+ahead/-behind)  ! orphaned
 Relationships stored in .git/gx/stack.json
 ```
@@ -35,9 +32,9 @@ Relationships stored in .git/gx/stack.json
 | Indicator | Meaning |
 |-----------|---------|
 | `* HEAD` | The currently checked-out branch |
-| `+ merged` | Branch is fully merged into its parent |
+| `+ merged` | Branch has no commits its parent doesn't already have |
 | `(+N/-M)` | N commits ahead, M commits behind the parent |
-| `! orphaned` | Branch whose parent no longer exists |
+| `! orphaned` | Appears in the legend only. A branch whose parent was deleted is shown under trunk; see [Branches With a Deleted Parent](#branches-with-a-deleted-parent) |
 
 ## Tree Structure
 
@@ -47,7 +44,7 @@ Relationships stored in .git/gx/stack.json
 - Children within each parent are sorted alphabetically
 - Only branches explicitly created with `gx stack` appear in the graph. There is no auto-discovery of relationships
 
-## Orphaned Branches
+## Branches With a Deleted Parent
 
 A branch whose recorded parent no longer exists (for example, the parent was deleted with plain `git branch -D`) is shown under trunk. `gx graph` only displays the stack; it never changes `stack.json`. Use `gx retarget` to give such a branch a new parent.
 

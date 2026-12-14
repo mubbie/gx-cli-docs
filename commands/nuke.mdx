@@ -94,7 +94,7 @@ The merge status is checked against the HEAD branch using `git branch --merged`.
 
 ## Orphan Mode
 
-`gx nuke --orphans` deletes the branches listed under "Orphaned Branches" in `gx graph`. Branches whose parent was deleted are not orphans: gx re-parents them when it deletes the parent, and `gx graph` shows them under trunk when the parent was deleted outside gx.
+`gx nuke --orphans` deletes stack branches that `gx graph` would list as orphaned. Branches whose parent was deleted are not orphans: gx re-parents them when it deletes the parent, and `gx graph` shows them under trunk when the parent was deleted outside gx. In practice this means `gx nuke --orphans` usually prints `No orphaned branches found.`; to clean up a branch left over from a deleted stack, nuke it by name.
 
 <Accordion title="Details">
 - Glob patterns are resolved against all local branches
