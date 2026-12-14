@@ -49,7 +49,7 @@ Relationships stored in .git/gx/stack.json
 
 ## Orphaned Branches
 
-Branches whose recorded parent no longer exists are shown in a separate "Orphaned Branches" section with a warning indicator. These can be cleaned up with `gx nuke --orphans`.
+A branch whose recorded parent no longer exists (for example, the parent was deleted with plain `git branch -D`) is shown under trunk. `gx graph` only displays the stack; it never changes `stack.json`. Use `gx retarget` to give such a branch a new parent.
 
 <Tip>
 Run `gx graph` after creating branches to verify the stack looks correct. Only branches registered with `gx stack` will appear.

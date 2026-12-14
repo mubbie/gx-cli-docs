@@ -29,8 +29,8 @@ If only one argument is provided, it is treated as the new target and the curren
 ## What Happens
 
 1. **Fetches** the latest from remote
-2. **Rebases** the branch onto the new target using `git rebase --onto origin/<new-target> <old-parent-head> <branch>`
-3. **Pushes** with `--force-with-lease`
+2. **Rebases** the branch onto the new target using `git rebase --onto <base> <old-parent-head> <branch>`, where `<base>` is `origin/<new-target>` unless your local `<new-target>` has commits the remote doesn't
+3. **Pushes** with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+)
 4. **Updates** the stack config to record the new parent
 5. **Retargets the PR** via `gh pr edit <branch> --base <new-target>` (if `gh` is available)
 
@@ -93,11 +93,13 @@ If this succeeds, you see `OK PR for <branch> automatically retargeted to <new-t
 
 ## Safety Guards
 
-`gx retarget` blocks if the working tree is dirty (uncommitted changes). You must commit or stash your changes before retargeting:
+`gx retarget` refuses to move a branch onto itself or onto one of the branches stacked on it, which would create a cycle in the stack.
+
+It also blocks if the working tree is dirty (uncommitted changes). You must commit or stash your changes before retargeting:
 
 ```
 $ gx retarget develop
-ERROR Working tree is dirty. Commit or stash your changes before retargeting.
+WARN You have uncommitted changes. Stash or commit them before retargeting.
 ```
 
 ## Conflict Handling
@@ -119,6 +121,7 @@ ERROR Rebase conflict encountered
 <Accordion title="Details">
 - If the branch is already based on the new target, gx prints `> <branch> is already based on <target>. Nothing to do.`
 - If no saved parent exists in the stack config, gx falls back to using the merge base and prints a warning
-- The rebase uses `origin/<new-target>` when the remote branch exists, ensuring you rebase onto the latest remote state
+- The rebase uses `origin/<new-target>` when the remote branch exists and your local branch has nothing it lacks, so a stale local trunk is never used. If your local branch is ahead (an unpushed stacked parent), the local branch is used so its commits are kept
+- The commit the branch was rebased onto is recorded as its new `parent_head`
 - Uses the stored `parent_head` SHA as the old base for `--onto`, which is more reliable than using the branch name when branches have been rebased
 </Accordion>

@@ -78,12 +78,12 @@ gx nuke includes several safety measures:
 | **Current branch** | Cannot nuke the branch you are on. gx prints `ERROR Cannot nuke '<branch>': it's the current branch. Switch first.` |
 | **HEAD branch** | Cannot nuke main/master. gx prints `ERROR Cannot nuke '<branch>': it's the HEAD branch. Blocked for safety.` |
 | **Unmerged warning** | Branches not merged into the HEAD branch are flagged with a prominent warning |
-| **Stack children** | If the branch has dependent branches in the stack, gx warns they will become orphaned |
+| **Stack children** | If the branch has dependent branches in the stack, gx warns that they will be re-parented onto the deleted branch's parent |
 | **Confirmation** | Always asks for confirmation (unless `--yes`), and always asks when unmerged branches are involved even with `--yes` |
 
-<Warning>
-Deleting a branch that has children in the stack will orphan those children. They will appear in `gx graph` with the `! orphaned` indicator. Use `gx nuke --orphans` later to clean them up, or use `gx retarget` to reparent them first.
-</Warning>
+<Note>
+Deleting a branch that has children in the stack moves those children onto the deleted branch's parent in the stack config, so they stay in `gx graph`, `gx sync` and `gx up`/`gx down`. Their commits are not touched: run `gx retarget <child> <new-parent>` to rebase a child if the deleted branch's commits should not stay in it.
+</Note>
 
 ## Merged vs Unmerged
 
@@ -94,12 +94,12 @@ The merge status is checked against the HEAD branch using `git branch --merged`.
 
 ## Orphan Mode
 
-`gx nuke --orphans` finds all branches in the stack config whose parent no longer exists and offers to delete them in batch. This is useful after merging and deleting parent branches.
+`gx nuke --orphans` deletes the branches listed under "Orphaned Branches" in `gx graph`. Branches whose parent was deleted are not orphans: gx re-parents them when it deletes the parent, and `gx graph` shows them under trunk when the parent was deleted outside gx.
 
 <Accordion title="Details">
 - Glob patterns are resolved against all local branches
-- Remote deletion uses `git push origin --delete <branch>`
-- Remote tracking refs are cleaned up with `git branch -dr origin/<branch>`
-- After deletion, the branch is removed from the stack config
-- When a branch is removed from the config, its children are also removed (they become orphaned)
+- Remote deletion uses `git push origin --delete <branch>`, which also removes the remote-tracking ref. If the remote branch is already gone, the stale `origin/<branch>` ref is removed with `git branch -dr`
+- If the local branch can't be deleted (for example, it is checked out in another worktree), gx leaves its remote branch and stack entry alone
+- After deletion, the branch is removed from the stack config and its children are re-parented onto its parent
+- gx exits with status 1 if any deletion failed
 </Accordion>

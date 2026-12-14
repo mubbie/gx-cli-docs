@@ -3,7 +3,7 @@ title: "sync"
 description: "Rebase and push a chain of stacked branches in sequence"
 ---
 
-`gx sync` rebases an entire stack of branches in the correct order, then pushes each one with `--force-with-lease`. It automatically detects the best rebase strategy based on your git version.
+`gx sync` rebases an entire stack of branches in the correct order, then pushes them all with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+). It automatically detects the best rebase strategy based on your git version.
 
 ## Usage
 
@@ -42,13 +42,13 @@ This atomically updates all intermediate branch refs. It is only used when the s
 
 ### `--onto` fallback (Git < 2.38 or non-linear stacks)
 
-Falls back to iterating through branches one at a time:
+Falls back to iterating through branches one at a time, rebasing each branch onto its own parent from the stack config (or onto the previous branch you listed, for branches without stack metadata):
 
 ```bash
 git rebase --onto <new-parent-sha> <old-parent-sha> <branch>
 ```
 
-This uses the stored `parent_head` values to compute the correct `--onto` base for each branch.
+The old base is the parent's SHA from before the sync started, so siblings that share a parent (for example `feature/b` and `feature/c` both stacked on `feature/a`) each stay on `feature/a` and never pick up each other's commits.
 
 ## Examples
 
@@ -116,7 +116,7 @@ The root branch is compared with its configured upstream, or with `origin/<root>
 
 ## Exit status
 
-A stale root, a rebase failure or a failed push returns a nonzero exit status. A push failure can leave some branches updated on the remote. Check the per-branch output before retrying.
+A stale root, a missing branch, a rebase failure or a failed push returns a nonzero exit status. All branches are pushed in one `git push`, but each branch is accepted or rejected on its own, so a failure can leave some branches updated on the remote. Check the per-branch output before retrying.
 
 ## Conflict Handling
 
@@ -138,19 +138,22 @@ ERROR Rebase conflict encountered
   Sync stopped. Downstream branches were not updated.
 ```
 
-After resolving conflicts and completing the rebase, you can re-run `gx sync` with the remaining branches to continue.
+After resolving conflicts and completing the rebase, you can re-run `gx sync` with the remaining branches to continue. To back out instead, run `gx undo` (which runs `git rebase --abort`).
+
+If git refuses to start the rebase at all (for example, a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message and `Nothing was changed.` instead of conflict instructions.
 
 <Warning>
-`gx sync` pushes with `--force-with-lease` to the remote. This is safe for branches you own but can overwrite remote changes made by others. Coordinate with collaborators before syncing shared branches.
+`gx sync` force-pushes the rebased branches. With `--force-with-lease` alone, a background fetch (an editor's auto-fetch, for example) is enough to let a force push overwrite commits someone else pushed. On Git 2.30+ gx also passes `--force-if-includes`, which rejects the push for a branch unless its remote tip is something you already had locally. Coordinate with collaborators before syncing shared branches.
 </Warning>
 
 <Accordion title="Details">
 - Sync blocks if the working tree is dirty (uncommitted changes)
 - Sync blocks if the root branch is behind its remote (see [Stale root branch](#stale-root-branch))
+- Sync blocks if a branch in the chain no longer exists. If the root was deleted, give its children a new parent with `gx retarget`
 - The chain auto-detection walks up from the current branch to the root, then down through all descendants
 - At least 2 branches are needed (root + 1 child) for sync to run
 - If 5 or more branches would be rebased, gx asks for confirmation before proceeding
 - After a successful sync, `parent_head` values are batch-updated for all synced branches
 - The `--onto` fallback captures pre-rebase SHAs before starting, so each branch gets the correct old base even as branches are rebased in sequence
-- If `--update-refs` detects siblings in the stack, it falls back to `--onto` iteration with a message
+- If the stack has siblings, `--update-refs` can't be used, and gx falls back to `--onto` iteration with a message
 </Accordion>
