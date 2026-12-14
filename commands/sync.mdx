@@ -143,7 +143,7 @@ After resolving conflicts and completing the rebase, you can re-run `gx sync` wi
 If git refuses to start the rebase at all (for example, a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message and `Nothing was changed.` instead of conflict instructions.
 
 <Warning>
-`gx sync` force-pushes the rebased branches. With `--force-with-lease` alone, a background fetch (an editor's auto-fetch, for example) is enough to let a force push overwrite commits someone else pushed. On Git 2.30+ gx also passes `--force-if-includes`, which rejects the push for a branch unless its remote tip is something you already had locally. Coordinate with collaborators before syncing shared branches.
+`gx sync` force-pushes the rebased branches. With `--force-with-lease` alone, a background fetch (an editor's auto-fetch, for example) is enough to let a force push overwrite commits someone else pushed. So before rebasing, gx notes each branch's remote tip if your local branch already contains it, and leases the push on exactly that commit. If the remote has moved since then, the push for that branch is rejected. For a branch whose remote tip you don't have locally, gx falls back to the remote-tracking lease plus `--force-if-includes` (Git 2.30+), which also rejects the push unless that tip is something you once had locally. Coordinate with collaborators before syncing shared branches.
 </Warning>
 
 <Accordion title="Details">
