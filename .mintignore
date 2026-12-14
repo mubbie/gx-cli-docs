@@ -5,3 +5,10 @@
 # Draft content
 drafts/
 *.draft.mdx
+
+# Unused Mintlify starter-kit pages (not in navigation; not about gx)
+essentials/
+api-reference/
+ai-tools/
+snippets/
+development.mdx

@@ -44,6 +44,8 @@ WARN Re-initializing gx. Existing branch relationships will be preserved.
 OK Re-initialized gx with trunk branch: develop
 ```
 
+If gx cannot read the stack configuration, back up and repair the file before retrying. Even `gx init --force` preserves existing relationships.
+
 ## Auto-initialization
 
 You do not need to run `gx init` before using stacking commands. When you run `gx stack` for the first time, gx auto-creates the config with the detected HEAD branch as trunk.
@@ -65,4 +67,6 @@ Use `--trunk` if your repo uses a non-standard default branch name (e.g., `devel
 
 <Accordion title="Config location">
 The stack config is stored at `.git/gx/stack.json` inside the repo's git directory. It is not tracked by git and does not appear in your working tree. This means it is local to each clone -- collaborators each have their own stack config.
+
+If you use `git worktree`, all worktrees of a clone share the same stack config (it lives in the main repository's `.git/gx/` directory), so branches stacked in one worktree show up in the others.
 </Accordion>

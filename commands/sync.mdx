@@ -24,6 +24,7 @@ gx sync --stack [flags]
 |------|-------------|
 | `--stack` | Auto-detect and sync the current branch's full stack (root to leaf) |
 | `--dry-run` | Show what would happen without making changes |
+| `--no-fetch` | Don't fetch the root branch from its remote before the up-to-date check (offline use) |
 
 ## Rebase Strategies
 
@@ -94,8 +95,28 @@ $ gx sync main feature/auth feature/tests
 
 ```
 $ gx sync --stack
-ERROR Working tree is dirty. Commit or stash your changes before syncing.
+You have uncommitted changes. Stash or commit them before syncing.
 ```
+
+### Stale root branch
+
+Before rebasing, gx fetches the root branch from its remote and checks that your local copy is not behind it. Without this check, syncing after a parent PR merged on the remote would rebase onto the old local root and report success while the merged commits never reach your stack.
+
+If the root is behind, gx stops without rebasing or pushing anything:
+
+```
+$ gx sync --stack
+ERROR main is 2 commits behind origin/main. Syncing now would rebase onto a stale main.
+
+  Update it first, then re-run gx sync:
+    git checkout main && git pull --ff-only
+```
+
+The root branch is compared with its configured upstream, or with `origin/<root>` when no upstream is set. Root branches without a remote counterpart are not checked. If the fetch fails (for example, when you are offline), gx warns and compares against the last-fetched remote state. Use `--no-fetch` to skip the fetch entirely. `--dry-run` never fetches, but reports when the root is behind the last-fetched remote state.
+
+## Exit status
+
+A stale root, a rebase failure or a failed push returns a nonzero exit status. A push failure can leave some branches updated on the remote. Check the per-branch output before retrying.
 
 ## Conflict Handling
 
@@ -125,9 +146,10 @@ After resolving conflicts and completing the rebase, you can re-run `gx sync` wi
 
 <Accordion title="Details">
 - Sync blocks if the working tree is dirty (uncommitted changes)
+- Sync blocks if the root branch is behind its remote (see [Stale root branch](#stale-root-branch))
 - The chain auto-detection walks up from the current branch to the root, then down through all descendants
 - At least 2 branches are needed (root + 1 child) for sync to run
-- If the stack has 5+ branches, gx asks for confirmation before proceeding
+- If 5 or more branches would be rebased, gx asks for confirmation before proceeding
 - After a successful sync, `parent_head` values are batch-updated for all synced branches
 - The `--onto` fallback captures pre-rebase SHAs before starting, so each branch gets the correct old base even as branches are rebased in sequence
 - If `--update-refs` detects siblings in the stack, it falls back to `--onto` iteration with a message
