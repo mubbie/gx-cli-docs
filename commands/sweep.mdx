@@ -24,7 +24,7 @@ gx sweep identifies three types of cleanup targets:
 
 ### 1. Merged Branches (safe to delete)
 
-Branches that are fully merged into the HEAD branch (main/master). Uses `git branch --merged`.
+Branches that are fully merged into the HEAD branch (main/master). Uses `git for-each-ref --merged`.
 
 ### 2. Squash-Merged Branches
 
@@ -93,7 +93,8 @@ Squash-merged branches are detected heuristically. While the `git cherry` method
 
 <Accordion title="Additional behavior">
 - The current branch and HEAD branch are never included in cleanup candidates
-- After deletion, gx also cleans stale entries from the stack config (`.git/gx/stack.json`)
+- After deletion, gx also cleans stale entries from the stack config (`.git/gx/stack.json`). Branches stacked on a deleted branch move onto its parent, and their next `gx sync` drops the deleted branch's commits, which have already landed
+- If a branch can't be deleted (for example, it is checked out in another worktree), gx prints the error, finishes the rest, then prints `Cleanup finished with errors.` and exits with status 1
 - If nothing needs cleanup, gx prints `OK Nothing to clean up. Repository is tidy!`
 - Each category is confirmed separately unless `--yes` is used
 </Accordion>

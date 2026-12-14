@@ -56,5 +56,5 @@ Run `gx graph` after creating branches to verify the stack looks correct. Only b
 - The tree is built from `.git/gx/stack.json` using only explicitly stacked branches
 - `BuildTree` is read-only and never writes to `stack.json`
 - Ahead/behind counts are computed for each branch relative to its configured parent
-- Merged status is checked with `git branch --merged <parent>`
+- A branch is shown as merged when it has no commits its parent lacks (an ahead count of 0)
 </Accordion>

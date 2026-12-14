@@ -3,7 +3,7 @@ title: "sync"
 description: "Rebase and push a chain of stacked branches in sequence"
 ---
 
-`gx sync` rebases an entire stack of branches in the correct order, then pushes them all with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+). It automatically detects the best rebase strategy based on your git version.
+`gx sync` rebases an entire stack of branches in the correct order, then pushes them all with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+). It picks a rebase strategy that can't move or drop commits it shouldn't, and checks every branch afterwards.
 
 ## Usage
 
@@ -25,30 +25,42 @@ gx sync --stack [flags]
 | `--stack` | Auto-detect and sync the current branch's full stack (root to leaf) |
 | `--dry-run` | Show what would happen without making changes |
 | `--no-fetch` | Don't fetch the root branch from its remote before the up-to-date check (offline use) |
+| `--continue` | Resume a sync that stopped on a rebase conflict, after you finish the rebase with `git rebase --continue` |
 
 ## Rebase Strategies
 
-gx chooses the best strategy based on your git version:
+### Fork points
+
+Each branch is rebased from its **fork point**: the commit after which its own commits start. gx takes the parent's tip from before the sync, or the `parent_head` it recorded the last time the branch was stacked, synced or retargeted, whichever the branch still contains and is newer. This keeps a branch's own commits and nothing else, even when its parent was amended, rebased or retargeted since, and drops a merged parent's commits after `gx nuke` or `gx sweep` moved the branch onto trunk.
 
 ### `--update-refs` (Git 2.38+)
 
-The preferred strategy. Rebases the entire chain in a single operation by checking out the tip branch and running:
+Rebases the whole chain in one operation:
 
 ```bash
-git rebase --update-refs <root>
+git rebase --update-refs --onto <root> <fork point of the first branch> <tip>
 ```
 
-This atomically updates all intermediate branch refs. It is only used when the stack is a **linear chain** (no siblings).
+gx uses it only when it can't move anything it shouldn't:
 
-### `--onto` fallback (Git < 2.38 or non-linear stacks)
+- the stack is a linear chain (no siblings)
+- every branch contains its parent, so no parent has commits its child is missing
+- no branch in the chain is checked out in another worktree
+- no other local branch points into the commits being rebased
 
-Falls back to iterating through branches one at a time, rebasing each branch onto its own parent from the stack config (or onto the previous branch you listed, for branches without stack metadata):
+### `--onto` (otherwise)
+
+Each branch is rebased on its own, onto its parent from the stack config (or onto the previous branch you listed, for branches without stack metadata):
 
 ```bash
-git rebase --onto <new-parent-sha> <old-parent-sha> <branch>
+git rebase --no-update-refs --onto <parent> <fork point> <branch>
 ```
 
-The old base is the parent's SHA from before the sync started, so siblings that share a parent (for example `feature/b` and `feature/c` both stacked on `feature/a`) each stay on `feature/a` and never pick up each other's commits.
+Siblings that share a parent (for example `feature/b` and `feature/c` both stacked on `feature/a`) each stay on `feature/a` and never pick up each other's commits. `--no-update-refs` means a `rebase.updateRefs` setting in your git config can't move other branches.
+
+### Checks after rebasing
+
+After rebasing, gx checks that every branch contains its parent and has no more commits of its own than before. If one doesn't, gx stops before pushing anything and prints the `git branch -f` commands that put each branch back where it was.
 
 ## Examples
 
@@ -81,8 +93,12 @@ DRY RUN. No changes will be made
   Would sync stack: main -> feature/auth -> feature/tests
 
   Git 2.44 detected, will use --update-refs strategy
-  Push feature/auth, feature/tests with --force-with-lease
+  Rebase feature/auth onto main
+  Rebase feature/tests onto feature/auth
+  Push feature/auth, feature/tests with --force-with-lease --force-if-includes
 ```
+
+When gx can't use `--update-refs`, the dry run says why, for example `will use --onto strategy (the stack has siblings)`. It also lists anything that would make the real sync refuse, such as a branch checked out in another worktree.
 
 ```bash Explicit branches
 $ gx sync main feature/auth feature/tests
@@ -91,7 +107,7 @@ $ gx sync main feature/auth feature/tests
 
 ## Safety Guards
 
-`gx sync` blocks if the working tree is dirty (uncommitted changes). You must commit or stash your changes before syncing:
+`gx sync` blocks if the working tree is dirty (uncommitted changes), before asking anything. You must commit or stash your changes before syncing:
 
 ```
 $ gx sync --stack
@@ -116,44 +132,60 @@ The root branch is compared with its configured upstream, or with `origin/<root>
 
 ## Exit status
 
-A stale root, a missing branch, a rebase failure or a failed push returns a nonzero exit status. All branches are pushed in one `git push`, but each branch is accepted or rejected on its own, so a failure can leave some branches updated on the remote. Check the per-branch output before retrying.
+A stale root, a missing branch, a branch checked out in another worktree, a cycle in the stack config, a rebase failure, a branch that didn't end up where expected, or a failed push returns a nonzero exit status. All branches are pushed in one `git push`, but each branch is accepted or rejected on its own, so a failure can leave some branches updated on the remote. Check the per-branch output before retrying.
 
 ## Conflict Handling
 
 If a rebase conflict occurs, gx stops and shows:
 
 ```
+$ gx sync main feature/auth feature/dashboard feature/tests
+
+Syncing stack: main -> feature/auth -> feature/dashboard -> feature/tests
+
+> Rebasing branch by branch (--onto): the stack has siblings.
+  Rebasing stack (using --onto)...
+OK Rebased feature/auth
+OK Rebased feature/dashboard
 ERROR Rebase conflict encountered
 
   Conflicting files:
-    src/auth.go
-    src/config.go
+    shared.go
 
   To resolve:
     1. Fix the conflicts in the listed files
-    2. Run: git add . && git rebase --continue
-    3. Run: gx sync feature/tests feature/dashboard
-       (to continue syncing the rest of the stack)
+    2. Run: git add <files> && git rebase --continue
+    3. Run: gx sync --continue
+  To give up instead: git rebase --abort
 
-  Sync stopped. Downstream branches were not updated.
+  Pushing updated branches...
+OK Pushed feature/auth
+OK Pushed feature/dashboard
+
+  Sync stopped at feature/tests. Branches after it were not updated or pushed.
 ```
 
-After resolving conflicts and completing the rebase, you can re-run `gx sync` with the remaining branches to continue. To back out instead, run `gx undo` (which runs `git rebase --abort`).
+Branches that were finished before the conflict are pushed and their new base is recorded right away. gx saves the rest of the plan (each branch's old tip and fork point) in `.git/gx/sync_state.json`. Once `git rebase --continue` succeeds, `gx sync --continue` rebases the remaining branches from their original fork points, so a sibling never picks up the conflicting branch's commits, then pushes them.
 
-If git refuses to start the rebase at all (for example, a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message and `Nothing was changed.` instead of conflict instructions.
+`gx sync --continue` refuses while the rebase is still in progress. If you abort it instead (`git rebase --abort`, or `gx undo`), the branch is left as it was, and `gx sync --continue` tries that branch again from the same fork point. Running plain `gx sync` again also works: it plans the sync afresh from the stack config.
+
+If git refuses to start the rebase at all (for example, a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message instead of conflict instructions, and `Nothing was changed.` when no branch had been rebased yet.
 
 <Warning>
 `gx sync` force-pushes the rebased branches. With `--force-with-lease` alone, a background fetch (an editor's auto-fetch, for example) is enough to let a force push overwrite commits someone else pushed. So before rebasing, gx notes each branch's remote tip if your local branch already contains it, and leases the push on exactly that commit. If the remote has moved since then, the push for that branch is rejected. For a branch whose remote tip you don't have locally, gx falls back to the remote-tracking lease plus `--force-if-includes` (Git 2.30+), which also rejects the push unless that tip is something you once had locally. Coordinate with collaborators before syncing shared branches.
 </Warning>
 
 <Accordion title="Details">
-- Sync blocks if the working tree is dirty (uncommitted changes)
+- Sync blocks if the working tree is dirty (uncommitted changes) or a rebase is already in progress
+- Sync blocks if a branch it would rebase is checked out in another worktree
+- Sync blocks if `.git/gx/stack.json` has a cycle (a branch that is its own ancestor)
 - Sync blocks if the root branch is behind its remote (see [Stale root branch](#stale-root-branch))
 - Sync blocks if a branch in the chain no longer exists. If the root was deleted, give its children a new parent with `gx retarget`
 - The chain auto-detection walks up from the current branch to the root, then down through all descendants
 - At least 2 branches are needed (root + 1 child) for sync to run
 - If 5 or more branches would be rebased, gx asks for confirmation before proceeding
 - After a successful sync, `parent_head` values are batch-updated for all synced branches
-- The `--onto` fallback captures pre-rebase SHAs before starting, so each branch gets the correct old base even as branches are rebased in sequence
-- If the stack has siblings, `--update-refs` can't be used, and gx falls back to `--onto` iteration with a message
+- Fork points are computed before anything is rebased, so each branch gets the correct old base even as branches are rebased in sequence
+- When `--update-refs` can't be used, gx says why and rebases branch by branch with `--onto`
+- When you sync from a detached HEAD, gx returns to the same commit afterwards
 </Accordion>

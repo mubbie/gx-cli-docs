@@ -77,9 +77,11 @@ This rebases `feature/tests` onto `main`, pushes, updates the config, and retarg
 ### 6. Clean up
 
 ```bash
-gx sweep         # Delete merged branches
-gx nuke --orphans # Delete orphaned branches
+gx sweep                   # Delete merged branches
+gx nuke feature/abandoned  # Delete a branch you no longer need
 ```
+
+Deleting a branch moves the branches stacked on it onto its parent. If it was merged, the next `gx sync` drops its commits from them; if not, they keep its commits. `gx nuke --orphans` rarely finds anything: gx re-parents a deleted branch's children instead of leaving them orphaned, so clean up leftover branches by name.
 
 ## The stack.json Format
 

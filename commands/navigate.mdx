@@ -116,7 +116,7 @@ All navigation commands warn if you have uncommitted changes: `WARN You have unc
 <Accordion title="Details">
 - Navigation uses the stack config (`.git/gx/stack.json`) to determine parent/child relationships
 - `gx top` walks up from the current branch, following single children until reaching a leaf or fork
-- `gx bottom` walks down from the current branch toward trunk, stopping at the first branch whose parent is trunk
+- `gx bottom` walks down from the current branch toward trunk, stopping at the bottom-most tracked branch: the one whose parent is trunk, or the untracked branch the stack was started from
 - All commands include cycle detection to handle corrupted stack configs safely
 - If gx detects a cycle, it prints `WARN Cycle detected in stack config.` and stops
 </Accordion>

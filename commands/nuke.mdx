@@ -35,9 +35,8 @@ $ gx nuke feature/old-auth
 
   feature/old-auth is NOT merged into main.
 
-Proceed with deletion? [y/N] y
+? Proceed with deletion? [y/N] y
 OK Deleted local branch feature/old-auth
-OK Deleted remote tracking ref origin/feature/old-auth
 OK Deleted remote branch origin/feature/old-auth
 ```
 
@@ -55,13 +54,7 @@ DRY RUN. No changes will be made
 ```bash Delete orphaned branches
 $ gx nuke --orphans
 
-Orphaned branches:
-  old-experiment
-  temp-fix
-
-Delete 2 orphaned branches? [y/N] y
-OK Deleted old-experiment
-OK Deleted temp-fix
+> No orphaned branches found.
 ```
 
 ```bash Local only
@@ -82,7 +75,10 @@ gx nuke includes several safety measures:
 | **Confirmation** | Always asks for confirmation (unless `--yes`), and always asks when unmerged branches are involved even with `--yes` |
 
 <Note>
-Deleting a branch that has children in the stack moves those children onto the deleted branch's parent in the stack config, so they stay in `gx graph`, `gx sync` and `gx up`/`gx down`. Their commits are not touched: run `gx retarget <child> <new-parent>` to rebase a child if the deleted branch's commits should not stay in it.
+Deleting a branch that has children in the stack moves those children onto the deleted branch's parent in the stack config, so they stay in `gx graph`, `gx sync` and `gx up`/`gx down`. Nuke doesn't rebase them. What the next `gx sync` or `gx retarget` does with the deleted branch's commits depends on whether they landed:
+
+- **Merged** (by merge, rebase or squash): the children's next `gx sync` drops those commits, since they are already in the new parent.
+- **Not merged**: the children keep those commits, so nothing is lost. To drop them instead, retarget each child *before* nuking: `gx retarget <child> <new-parent>`, then `gx nuke <branch>`.
 </Note>
 
 ## Merged vs Unmerged
@@ -90,7 +86,7 @@ Deleting a branch that has children in the stack moves those children onto the d
 - **Merged branches** are deleted with `git branch -d` (safe delete)
 - **Unmerged branches** are deleted with `git branch -D` (force delete)
 
-The merge status is checked against the HEAD branch using `git branch --merged`.
+The merge status is checked against the HEAD branch using `git for-each-ref --merged`.
 
 ## Orphan Mode
 
@@ -101,5 +97,5 @@ The merge status is checked against the HEAD branch using `git branch --merged`.
 - Remote deletion uses `git push origin --delete <branch>`, which also removes the remote-tracking ref. If the remote branch is already gone, the stale `origin/<branch>` ref is removed with `git branch -dr`
 - If the local branch can't be deleted (for example, it is checked out in another worktree), gx leaves its remote branch and stack entry alone
 - After deletion, the branch is removed from the stack config and its children are re-parented onto its parent
-- gx exits with status 1 if any deletion failed
+- gx exits with status 1 if any deletion failed, including in `--orphans` mode
 </Accordion>

@@ -18,7 +18,7 @@ gx retarget [branch] <new-target> [flags]
 | `branch` | Branch to retarget (default: current branch) |
 | `new-target` | New base branch to rebase onto |
 
-If only one argument is provided, it is treated as the new target and the current branch is retarget.
+With one argument, `gx retarget <new-target>` retargets the current branch. With none, gx prints an error. The target must be a local branch; a tag or a commit is refused.
 
 ## Flags
 
@@ -29,10 +29,11 @@ If only one argument is provided, it is treated as the new target and the curren
 ## What Happens
 
 1. **Fetches** the latest from remote
-2. **Rebases** the branch onto the new target using `git rebase --onto <base> <old-parent-head> <branch>`, where `<base>` is `origin/<new-target>` unless your local `<new-target>` has commits the remote doesn't
-3. **Pushes** with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+)
-4. **Updates** the stack config to record the new parent
-5. **Retargets the PR** via `gh pr edit <branch> --base <new-target>` (if `gh` is available)
+2. **Rebases** the branch onto the new target using `git rebase --onto <base> <fork point> <branch>`, where `<base>` is `origin/<new-target>` unless your local `<new-target>` has commits the remote doesn't, and the fork point is where the branch's own commits start (see Details below)
+3. **Checks** that the branch now contains the target and has no more commits of its own than before
+4. **Pushes** with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+)
+5. **Updates** the stack config to record the new parent
+6. **Retargets the PR** via `gh pr edit <branch> --base <new-target>` (if `gh` is available)
 
 ## Examples
 
@@ -74,7 +75,7 @@ DRY RUN. No changes will be made
 
   Steps:
     1. Fetch remote
-    2. Run: git rebase --onto origin/develop <old-parent-sha> feature/auth
+    2. Run: git rebase --onto origin/develop <fork-point-sha> feature/auth
     3. Push with --force-with-lease
     4. Update stack config
     5. Attempt PR retarget via gh CLI
@@ -95,12 +96,22 @@ If this succeeds, you see `OK PR for <branch> automatically retargeted to <new-t
 
 `gx retarget` refuses to move a branch onto itself or onto one of the branches stacked on it, which would create a cycle in the stack.
 
-It also blocks if the working tree is dirty (uncommitted changes). You must commit or stash your changes before retargeting:
+It also blocks, before asking for confirmation, if the working tree is dirty (uncommitted changes), a rebase is already in progress, or the branch is checked out in another worktree. You must commit or stash your changes before retargeting:
 
 ```
 $ gx retarget develop
-WARN You have uncommitted changes. Stash or commit them before retargeting.
+
+Retargeting feature/auth onto develop...
+
+  Old parent: main
+  New parent: develop
+
+ERROR You have uncommitted changes. Stash or commit them before retargeting.
 ```
+
+## Exit status
+
+gx retarget exits with status 1 when it refuses (a dirty tree, a missing branch or target, a cycle), when the rebase stops on a conflict, when the branch doesn't end up where expected, and when the push is rejected. After a rejected push the local rebase has happened and the stack config is updated; push the branch yourself once you've seen why it was rejected.
 
 ## Conflict Handling
 
@@ -113,15 +124,19 @@ ERROR Rebase conflict encountered
     src/auth.go
 
   To resolve:
-    1. Fix the conflicts
-    2. Run: git add . && git rebase --continue
+    1. Fix the conflicts in the listed files
+    2. Run: git add <files> && git rebase --continue
     3. Run: gx retarget feature/auth develop
+  To give up instead: git rebase --abort
 ```
 
+Running the same `gx retarget` again after `git rebase --continue` finishes the job: it sees the branch already sits on the target, then pushes, updates the stack config and retargets the PR.
+
 <Accordion title="Details">
-- If the branch is already based on the new target, gx prints `> <branch> is already based on <target>. Nothing to do.`
-- If no saved parent exists in the stack config, gx falls back to using the merge base and prints a warning
+- The fork point is the old parent's tip or the recorded `parent_head`, whichever the branch still contains and is newer. So after `gx nuke` or `gx sweep` moved a branch onto trunk because its parent merged, `gx retarget <branch> main` still drops the parent's commits, even though the stack config already says `main`
+- If the branch already starts at the target's tip, gx prints `> <branch> is already based on <target>. Nothing to do.`
+- If the branch contains neither, gx falls back to the merge base and prints a warning
 - The rebase uses `origin/<new-target>` when the remote branch exists and your local branch has nothing it lacks, so a stale local trunk is never used. If your local branch is ahead (an unpushed stacked parent), the local branch is used so its commits are kept
 - The commit the branch was rebased onto is recorded as its new `parent_head`
-- Uses the stored `parent_head` SHA as the old base for `--onto`, which is more reliable than using the branch name when branches have been rebased
+- The rebase runs with `--no-update-refs`, so a `rebase.updateRefs` setting in your git config can't move other branches
 </Accordion>
