@@ -69,7 +69,8 @@ gx nuke includes several safety measures:
 | Guard | Behavior |
 |-------|----------|
 | **Current branch** | Cannot nuke the branch you are on. gx prints `ERROR Cannot nuke '<branch>': it's the current branch. Switch first.` |
-| **HEAD branch** | Cannot nuke main/master. gx prints `ERROR Cannot nuke '<branch>': it's the HEAD branch. Blocked for safety.` |
+| **HEAD branch** | Cannot nuke the repository's [HEAD branch](/commands/init#how-gx-finds-the-trunk) (usually main or master). gx prints `ERROR Cannot nuke '<branch>': it's the HEAD branch. Blocked for safety.` |
+| **Stack trunk** | Cannot nuke the trunk set with `gx init --trunk`. gx prints `ERROR Cannot nuke '<branch>': it's the stack's trunk (gx init --trunk). Blocked for safety.` |
 | **Unmerged warning** | Branches not merged into the HEAD branch are flagged with a prominent warning |
 | **Stack children** | If the branch has dependent branches in the stack, gx warns that they will be re-parented onto the deleted branch's parent |
 | **Confirmation** | Always asks for confirmation (unless `--yes`), and always asks when unmerged branches are involved even with `--yes` |
