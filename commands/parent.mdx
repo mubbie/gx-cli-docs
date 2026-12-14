@@ -14,7 +14,7 @@ gx parent
 ## Behavior
 
 - If the current branch is in the stack, prints the stack parent
-- If the current branch is not in the stack, prints the HEAD branch (main/master)
+- If the current branch is not in the stack, prints the HEAD branch (main/master). If that branch doesn't exist (no `main`, `master`, `develop` or `origin/HEAD`, so gx falls back to `main`), exits with code 1 (no output)
 - If you are on trunk, exits with code 1 (no output)
 - If not in a git repo, exits with code 1 (no output)
 
