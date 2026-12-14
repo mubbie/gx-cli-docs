@@ -3,7 +3,7 @@ title: "undo / redo"
 description: "Smart undo. Detects the last git action and reverses it."
 ---
 
-`gx undo` inspects your repo state and automatically determines the right undo operation. It detects merges, rebases, staged files, amended commits, merge commits, and regular commits -- then offers to reverse whichever it finds first.
+`gx undo` inspects your repo state and automatically determines the right undo operation. It detects in-progress merges, rebases and cherry-picks, staged files, amended commits, merge commits, and regular commits -- then offers to reverse whichever it finds first.
 
 `gx redo` reverses the last undo, restoring your repo to its previous state.
 
@@ -66,7 +66,7 @@ Detected: commit "add login page" (a1b2c3d, 5 minutes ago)
   Action:  Soft reset to previous commit. Your changes will be preserved in staging.
   Command: git reset --soft HEAD~1
 
-Proceed with undo? [y/N] y
+? Proceed with undo? [y/N] y
 
 OK Undone. Your changes from that commit are now staged.
 > Run `gx redo` to reverse this.
@@ -80,7 +80,7 @@ Detected: 3 staged files
   Action:  Unstage all files. Changes stay in your working tree.
   Command: git reset -q
 
-Proceed with undo? [y/N] y
+? Proceed with undo? [y/N] y
 
 OK Unstaged files. Your changes are preserved in the working tree.
 ```
@@ -93,7 +93,7 @@ Detected: merge conflict in progress
   Action:  Abort the merge. Returns to pre-merge state.
   Command: git merge --abort
 
-Proceed with undo? [y/N] y
+? Proceed with undo? [y/N] y
 
 OK Merge aborted. Working tree restored to pre-merge state.
 ```
@@ -124,7 +124,7 @@ $ gx redo
 
 Redoing: Undo commit "add login page"
 
-Proceed with redo? [y/N] y
+? Proceed with redo? [y/N] y
 
 OK Redone.
 ```
