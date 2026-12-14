@@ -63,5 +63,6 @@ You cannot use `--parent` and an explicit target branch at the same time. gx wil
 - If there is no divergence, gx prints `OK No divergence. Your branch is based on the latest <target>.`
 - If you are already on the target branch, gx prints `> You're on <target>. Switch to a feature branch to see drift.`
 - The "Files diverged" line shows the total stat summary from the merge base to HEAD
+- If the target branch doesn't exist (for example the fallback `main` in a repo that has none), gx prints `ERROR Branch '<target>' does not exist.`
 - If the branch has no common ancestor with the target, gx prints an error
 </Accordion>

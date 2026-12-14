@@ -96,6 +96,7 @@ Combine `--markdown` and `--copy` to generate a PR description and paste it dire
 <Accordion title="Details">
 - If the clipboard copy fails (e.g., no clipboard utility available), gx prints `WARN Could not copy to clipboard.` but still shows the output
 - If there are no changes between the branches, gx prints `> No changes between <current> and <base>.`
+- If the base branch doesn't exist (for example a deleted stack parent, or the fallback `main` in a repo that has none), gx prints `ERROR Branch '<base>' does not exist.` and exits with status 1
 - File stats are computed using `git diff --stat` with the triple-dot syntax (merge base)
 - The markdown format is designed to paste cleanly into GitHub PR descriptions
 </Accordion>
