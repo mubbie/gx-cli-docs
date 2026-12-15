@@ -70,6 +70,8 @@ Without `--trunk`, gx uses the repository's HEAD branch, found without contactin
 3. Otherwise your `init.defaultBranch` setting, if that branch exists
 4. Otherwise `main`
 
+A stack config whose trunk (`main_branch`) is empty or missing counts as having this HEAD branch for its trunk.
+
 The branch you have checked out is never taken as the trunk, so a feature branch is never mistaken for it. gx sync, nuke and sweep never rebase or delete the HEAD branch or the trunk in the stack config.
 
 <Tip>

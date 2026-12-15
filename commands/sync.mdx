@@ -31,7 +31,7 @@ gx sync --stack [flags]
 
 ### Fork points
 
-Each branch is rebased from its **fork point**: the commit after which its own commits start. gx takes the parent's tip from before the sync, or the `parent_head` it recorded the last time the branch was stacked, synced or retargeted, whichever the branch still contains and is newer. This keeps a branch's own commits and nothing else, even when its parent was amended, rebased or retargeted since, and drops a merged parent's commits after `gx nuke` or `gx sweep` moved the branch onto trunk.
+Each branch is rebased from its **fork point**: the commit after which its own commits start. gx takes the parent's tip from before the sync, or the `parent_head` it recorded the last time the branch was stacked, synced or retargeted, whichever the branch still contains and is newer. After a sync that stopped, it also weighs what that sync knew (see [Running gx sync again](#running-gx-sync-again)). This keeps a branch's own commits and nothing else, even when its parent was amended, rebased or retargeted since, and drops a merged parent's commits after `gx nuke` or `gx sweep` moved the branch onto trunk.
 
 ### `--update-refs` (Git 2.38+)
 
@@ -167,10 +167,14 @@ If the root is behind, gx stops without rebasing or pushing anything:
 
 ```
 $ gx sync --stack
+
+Syncing stack: main -> feature/auth -> feature/tests
+
 ERROR main is 2 commits behind origin/main. Syncing now would rebase onto a stale main.
 
   Update it first, then re-run gx sync:
     git checkout main && git pull --ff-only
+Error: sync stopped because main is behind its upstream
 ```
 
 The root branch is compared with its configured upstream, or with `origin/<root>` when no upstream is set. gx fetches it with a full refspec (`+refs/heads/<root>:refs/remotes/<remote>/<root>`), so a tag on the remote with the same name as the root can't take its place. Root branches without a remote counterpart are not checked. If the fetch fails (for example, when you are offline), gx warns and compares against the last-fetched remote state. Use `--no-fetch` to skip the fetch entirely. `--dry-run` never fetches, but reports when the root is behind the last-fetched remote state.
@@ -208,6 +212,7 @@ OK Pushed feature/auth
 OK Pushed feature/dashboard
 
   Sync stopped at feature/tests. Branches after it were not updated or pushed.
+Error: stack rebase stopped on a conflict
 ```
 
 Branches that were finished before the conflict are pushed and their new base is recorded right away. gx saves the rest of the plan (each branch's old tip and fork point, and the commit it left each finished branch on) in `.git/gx/sync_state.json`. Once `git rebase --continue` succeeds, `gx sync --continue` rebases the remaining branches from their original fork points, so a sibling never picks up the conflicting branch's commits, then pushes them. Branches that were already pushed are not pushed again when the sync stops on a later conflict.
@@ -249,7 +254,7 @@ Before it changes anything, `gx sync --continue` checks that the stopped sync ca
 4. **The checks a fresh `gx sync` makes still pass.** No rebase is in progress, the working tree is clean, no trunk branch would be rebased, no branch of the stack is checked out in another worktree, and the root is not behind its remote (fetched first, unless you pass `--no-fetch`).
 5. **The saved state is intact.** Every field is there and has the right type (no `null`s), every branch has a parent earlier in the stack, full commit IDs for its old tip and fork point, and a whole-number commit count. A damaged or hand-edited `.git/gx/sync_state.json` is refused with `can't read .../sync_state.json (<what is wrong>); delete it and run gx sync again`.
 
-If `--continue` gets past these checks but a rebase then leaves a branch somewhere unexpected, it puts back every branch it rewrote and pushes nothing more. When every branch is back where `--continue` found it, the saved state is kept too.
+If `--continue` gets past these checks but a rebase then leaves a branch somewhere unexpected, it puts back every branch it rewrote and pushes nothing more. When every branch is back where `--continue` found it, the saved state is kept too. The same goes for a fresh `gx sync`: when it puts every branch back, the saved state of the sync that stopped before it stays as it was.
 
 So you can commit more on the stopped branch after `git rebase --continue` (which leaves you on it) and before `gx sync --continue`:
 
@@ -289,11 +294,50 @@ $ gx sync --continue
 Error: feature/auth changed since the sync stopped and does not contain main. Run gx sync again
 ```
 
-Running plain `gx sync` again also works: it plans the sync afresh from the stack config. If the stopped sync's state is still there, gx also takes the commit it left each finished branch on as a possible fork point for the branch stacked on it. So when you finish the stopped rebase and then amend or reset the parent it was rebased onto, the commit you replaced or dropped doesn't come back as the child's own.
+### Running gx sync again
+
+Running plain `gx sync` again also works: it plans the sync afresh from the stack config. If the stopped sync's state is still there, gx also weighs what that sync knew about each branch: the commit it left the branch's parent on (where the branch sits once you finish its rebase) and the fork point it planned for the branch (still under it if you aborted the rebase). Of these and the `parent_head` in the stack config, the newest one the branch still contains is its fork point. So when you amend or reset a parent after the sync stopped, the commit you replaced or dropped doesn't come back as the child's own, whether you finished the child's rebase or aborted it. If the new sync stops too, its saved state carries those fork points on, so this holds however many times the sync stops.
+
+When a commit of the child depends on the one you dropped (it edits a file that commit adds, say), the child's rebase conflicts instead, and you decide what to keep.
 
 ### When a sync fails before rebasing
 
-If anything fails before the first rebase of a run changes a branch (checking out the top branch fails, or git refuses to start the rebase because a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message instead of conflict instructions, pushes nothing, and prints `Nothing was changed.` A fresh `gx sync` also saves no state and returns to the branch you started on. `gx sync --continue` keeps the saved state as it was, so you can fix the problem and run it again.
+If anything fails before the first rebase of a run changes a branch (checking out the top branch fails, or git refuses to start the rebase because a `pre-rebase` hook rejects it or another git process holds the index lock), gx prints git's message instead of conflict instructions, pushes nothing, and prints `Nothing was changed.` A fresh `gx sync` returns to the branch you started on and saves no state of its own. Neither run touches the saved state of a sync that stopped earlier, so you can fix the problem and still finish that one with `gx sync --continue`. Here a sync stopped at `feature/tests`; after you finished that rebase, a `pre-rebase` hook refused to rebase `feature/docs`:
+
+```
+$ gx sync
+
+Syncing stack: main -> feature/auth -> feature/tests -> feature/docs
+
+> Rebasing branch by branch (--onto): feature/docs is not based on the current feature/tests.
+  Rebasing stack (using --onto)...
+OK Rebased feature/auth
+OK Rebased feature/tests
+ERROR Rebase failed before it started.
+
+  rebasing is blocked here
+  error: The pre-rebase hook refused to rebase.
+
+  Nothing was changed.
+Error: stack rebase failed
+
+$ gx sync --continue
+
+Continuing sync: main -> feature/auth -> feature/tests -> feature/docs
+
+  Rebasing stack (using --onto)...
+OK Rebased feature/auth
+OK Rebased feature/tests
+OK Rebased feature/docs
+
+  Pushing updated branches...
+OK Pushed feature/tests
+OK Pushed feature/docs
+
+OK Stack sync complete. 3 branches updated.
+```
+
+If git can't abort the `--update-refs` rebase after a conflict, gx prints git's message and `Finish or abort the rebase by hand, then run gx sync again.`, pushes nothing and saves no state.
 
 <Warning>
 `gx sync` force-pushes the rebased branches. With `--force-with-lease` alone, a background fetch (an editor's auto-fetch, for example) is enough to let a force push overwrite commits someone else pushed. So before rebasing, gx notes each branch's remote tip if your local branch already contains it, and leases the push on exactly that commit. If the remote has moved since then, the push for that branch is rejected. For a branch whose remote tip you don't have locally, gx falls back to the remote-tracking lease plus `--force-if-includes` (Git 2.30+), which also rejects the push unless that tip is something you once had locally. Coordinate with collaborators before syncing shared branches.
