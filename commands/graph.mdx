@@ -3,7 +3,7 @@ title: "graph"
 description: "Visualize the branch stack tree"
 ---
 
-`gx graph` displays a tree visualization of all branches and their parent-child relationships, with status indicators for the current branch, merged branches, and orphaned branches.
+`gx graph` displays a tree visualization of all branches and their parent-child relationships, with status indicators for the current branch, merged branches and how far each branch is ahead of or behind its parent.
 
 ## Usage
 
@@ -23,9 +23,6 @@ Branch Stack:
 `-- develop
     `-- feature/dashboard  (+5/-2)
 
-Orphaned Branches:
-`-- old-experiment  ! orphaned
-
 Legend: * current branch  + merged  (+ahead/-behind)  ! orphaned
 Relationships stored in .git/gx/stack.json
 ```
@@ -35,9 +32,9 @@ Relationships stored in .git/gx/stack.json
 | Indicator | Meaning |
 |-----------|---------|
 | `* HEAD` | The currently checked-out branch |
-| `+ merged` | Branch is fully merged into its parent |
+| `+ merged` | Branch has no commits its parent doesn't already have |
 | `(+N/-M)` | N commits ahead, M commits behind the parent |
-| `! orphaned` | Branch whose parent no longer exists |
+| `! orphaned` | Appears in the legend only. A branch whose parent was deleted is shown under trunk; see [Branches With a Deleted Parent](#branches-with-a-deleted-parent) |
 
 ## Tree Structure
 
@@ -47,9 +44,9 @@ Relationships stored in .git/gx/stack.json
 - Children within each parent are sorted alphabetically
 - Only branches explicitly created with `gx stack` appear in the graph. There is no auto-discovery of relationships
 
-## Orphaned Branches
+## Branches With a Deleted Parent
 
-Branches whose recorded parent no longer exists are shown in a separate "Orphaned Branches" section with a warning indicator. These can be cleaned up with `gx nuke --orphans`.
+A branch whose recorded parent no longer exists (for example, the parent was deleted with plain `git branch -D`) is shown under trunk. `gx graph` only displays the stack; it never changes `stack.json`. Use `gx retarget` to give such a branch a new parent.
 
 <Tip>
 Run `gx graph` after creating branches to verify the stack looks correct. Only branches registered with `gx stack` will appear.
@@ -59,5 +56,5 @@ Run `gx graph` after creating branches to verify the stack looks correct. Only b
 - The tree is built from `.git/gx/stack.json` using only explicitly stacked branches
 - `BuildTree` is read-only and never writes to `stack.json`
 - Ahead/behind counts are computed for each branch relative to its configured parent
-- Merged status is checked with `git branch --merged <parent>`
+- A branch is shown as merged when it has no commits its parent lacks (an ahead count of 0)
 </Accordion>

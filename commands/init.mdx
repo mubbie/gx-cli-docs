@@ -61,6 +61,19 @@ Running `gx init` when already initialized shows the current state:
   Run with --force to re-initialize.
 ```
 
+## How gx finds the trunk
+
+Without `--trunk`, gx uses the repository's HEAD branch, found without contacting the remote:
+
+1. The branch `origin/HEAD` points to, if that branch exists locally
+2. Otherwise `main`, `master` or `develop`, the first that exists
+3. Otherwise your `init.defaultBranch` setting, if that branch exists
+4. Otherwise `main`
+
+A stack config whose trunk (`main_branch`) is empty or missing counts as having this HEAD branch for its trunk.
+
+The branch you have checked out is never taken as the trunk, so a feature branch is never mistaken for it. gx sync, nuke and sweep never rebase or delete the HEAD branch or the trunk in the stack config.
+
 <Tip>
 Use `--trunk` if your repo uses a non-standard default branch name (e.g., `develop`, `production`) that git does not report as the HEAD branch.
 </Tip>

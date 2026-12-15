@@ -24,7 +24,7 @@ gx sweep identifies three types of cleanup targets:
 
 ### 1. Merged Branches (safe to delete)
 
-Branches that are fully merged into the HEAD branch (main/master). Uses `git branch --merged`.
+Branches that are fully merged into the HEAD branch (main/master). Uses `git for-each-ref --merged`.
 
 ### 2. Squash-Merged Branches
 
@@ -55,14 +55,14 @@ Stale remote tracking refs:
 
 Summary: 2 merged, 1 likely squash-merged, 1 stale refs
 
-Delete merged branches? [y/N] y
+? Delete merged branches? [y/N] y
 OK Deleted feature/old-login
 OK Deleted fix/typo
 
-Delete likely squash-merged branches? [y/N] y
+? Delete likely squash-merged branches? [y/N] y
 OK Deleted feature/dashboard
 
-Prune stale remote tracking refs? [y/N] y
+? Prune stale remote tracking refs? [y/N] y
 OK Pruned 1 stale remote tracking refs
 
 OK Cleanup complete.
@@ -92,8 +92,9 @@ Squash-merged branches are detected heuristically. While the `git cherry` method
 </Warning>
 
 <Accordion title="Additional behavior">
-- The current branch and HEAD branch are never included in cleanup candidates
-- After deletion, gx also cleans stale entries from the stack config (`.git/gx/stack.json`)
+- The current branch, the HEAD branch and the trunk set with `gx init --trunk` are never included in cleanup candidates, even when the trunk looks merged into the HEAD branch
+- After deletion, gx also cleans stale entries from the stack config (`.git/gx/stack.json`). Branches stacked on a deleted branch move onto its parent, and their next `gx sync` skips the deleted branch's commits that add nothing to it. They can conflict if several of them, or later commits on trunk, change the same lines; `gx retarget <branch> main` leaves them out
+- If a branch can't be deleted (for example, it is checked out in another worktree), gx prints the error, finishes the rest, then prints `Cleanup finished with errors.` and exits with status 1
 - If nothing needs cleanup, gx prints `OK Nothing to clean up. Repository is tidy!`
 - Each category is confirmed separately unless `--yes` is used
 </Accordion>

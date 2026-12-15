@@ -67,7 +67,7 @@ WARN Cherry-pick in progress
 
 <Accordion title="Details">
 - Tracking status is shown only if the branch has an upstream configured
-- The "vs main" line is hidden when you are already on the HEAD branch
+- The "vs main" line is hidden when you are already on the HEAD branch, or when that branch doesn't exist locally (gx falls back to `main` when it finds no HEAD branch)
 - Stash count shows "empty" when there are no stash entries
 - Working tree shows "clean" (in green) when there are no modifications
 </Accordion>

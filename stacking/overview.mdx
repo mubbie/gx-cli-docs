@@ -77,9 +77,11 @@ This rebases `feature/tests` onto `main`, pushes, updates the config, and retarg
 ### 6. Clean up
 
 ```bash
-gx sweep         # Delete merged branches
-gx nuke --orphans # Delete orphaned branches
+gx sweep                   # Delete merged branches
+gx nuke feature/abandoned  # Delete a branch you no longer need
 ```
+
+Deleting a branch moves the branches stacked on it onto its parent. If it was merged, the next `gx sync` skips its commits in them, or `gx retarget <child> main` leaves them out if they conflict; if not, they keep its commits. `gx nuke --orphans` rarely finds anything: gx re-parents a deleted branch's children instead of leaving them orphaned, so clean up leftover branches by name.
 
 ## The stack.json Format
 
@@ -114,6 +116,7 @@ gx stores stack relationships in `.git/gx/stack.json`:
 |-------|-------------|
 | `branches.<name>.parent` | The parent branch name |
 | `branches.<name>.parent_head` | The parent's HEAD SHA when the relationship was last synced |
+| `branches.<name>.landed_parent` | Only after `gx nuke` or `gx sweep` deleted a merged parent: that parent's name. `gx retarget` leaves its commits out of the branch |
 | `branches.<name>.pr_number` | PR number (optional, for future use) |
 | `metadata.main_branch` | The trunk branch name |
 | `metadata.last_updated` | Timestamp of last config update |
@@ -124,7 +127,7 @@ gx stores stack relationships in `.git/gx/stack.json`:
 - **Auto-created**: First `gx stack` call creates it if missing
 - **Read-only tree building**: `BuildTree` reads `stack.json` but never writes to it. Only explicit commands (`gx stack`, `gx sync`, `gx retarget`) modify the config
 - **Explicit only**: Only branches explicitly created with `gx stack` appear in the graph. There is no auto-discovery of relationships
-- **`parent_head` for precise rebasing**: The `parent_head` field stores the parent's HEAD SHA at the time of the last sync, enabling precise `--onto` rebasing
+- **`parent_head` for precise rebasing**: The `parent_head` field stores the parent's HEAD SHA at the time of the last sync. `gx retarget` uses it to tell the branch's own commits from its old parent's
 
 ## Related Commands
 

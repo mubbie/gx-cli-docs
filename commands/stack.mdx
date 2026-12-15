@@ -42,15 +42,14 @@ OK Created feature/tests on top of feature/auth
 
 1. Creates the new branch at the tip of the parent branch (`git checkout -b <new> <parent>`)
 2. Records the parent-child relationship in `.git/gx/stack.json`
-3. Stores the parent's current HEAD SHA as `parent_head` (used by `gx sync` and `gx retarget` to know the exact base point)
+3. Stores the parent's current HEAD SHA as `parent_head` (used by `gx retarget` to know the exact base point)
 4. Switches you to the new branch
 
 ## Parent Head Tracking
 
-When gx creates a stacked branch, it records the parent's HEAD SHA at that moment. This `parent_head` value is critical for accurate rebasing:
+When gx creates a stacked branch, it records the parent's HEAD SHA at that moment. This is the branch's `parent_head`:
 
-- `gx sync` uses it to know exactly which commits belong to each branch in the chain
-- `gx retarget` uses it as the `--onto` base when moving a branch to a new parent
+- `gx retarget` uses it to leave the old parent's commits behind when it moves the branch to a new parent
 - It is updated automatically after each successful sync
 
 <Tip>
