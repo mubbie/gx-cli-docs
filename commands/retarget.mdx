@@ -29,7 +29,7 @@ With one argument, `gx retarget <new-target>` retargets the current branch. With
 ## What Happens
 
 1. **Fetches** the latest from remote
-2. **Rebases** the branch onto the new target using `git rebase --onto <base> <fork point> <branch>`, where `<base>` is `origin/<new-target>` unless your local `<new-target>` has commits the remote doesn't, and the fork point is where the branch's own commits start (see Details below)
+2. **Rebases** the branch onto the new target using `git rebase --onto <base> <fork point> <branch>`, where `<base>` is `origin/<new-target>` unless your local `<new-target>` has commits the remote doesn't or you took commits off it, and the fork point is where the branch's own commits start (see Details below)
 3. **Checks** that the branch now contains the target and has no more commits of its own than before
 4. **Pushes** with `--force-with-lease` (plus `--force-if-includes` on Git 2.30+)
 5. **Updates** the stack config to record the new parent
@@ -136,7 +136,7 @@ Running the same `gx retarget` again after `git rebase --continue` finishes the 
 - The fork point is the old parent's tip or the recorded `parent_head`, whichever the branch still contains and is newer. So after `gx nuke` or `gx sweep` moved a branch onto trunk because its parent merged, `gx retarget <branch> main` still drops the parent's commits, even though the stack config already says `main`
 - If the branch already starts at the target's tip, gx prints `> <branch> is already based on <target>. Nothing to do.`
 - If the branch contains neither, gx falls back to the merge base and prints a warning
-- The rebase uses `origin/<new-target>` when the remote branch exists and your local branch has nothing it lacks, so a stale local trunk is never used. If your local branch is ahead (an unpushed stacked parent), the local branch is used so its commits are kept
+- The rebase uses `origin/<new-target>` when the remote branch exists and your local branch has nothing it lacks, so a stale local trunk is never used. If your local branch is ahead (an unpushed stacked parent), the local branch is used so its commits are kept. The local branch is also used when you took commits off it and haven't pushed that yet (its reflog shows it once had commits that only the remote has now), so a commit you moved from the target to the branch stays the branch's own
 - The commit the branch was rebased onto is recorded as its new `parent_head`
 - The rebase runs with `--no-update-refs`, so a `rebase.updateRefs` setting in your git config can't move other branches
 </Accordion>
