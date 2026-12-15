@@ -31,7 +31,7 @@ gx sync --stack [flags]
 
 ### Fork points
 
-Each branch is rebased from its **fork point**: the commit after which its own commits start. gx takes the parent's tip from before the sync, or the `parent_head` it recorded the last time the branch was stacked, synced or retargeted, whichever the branch still contains and is newer. After a sync that stopped, it also weighs what that sync knew (see [Running gx sync again](#running-gx-sync-again)). This keeps a branch's own commits and nothing else, even when its parent was amended, rebased or retargeted since, and drops a merged parent's commits after `gx nuke` or `gx sweep` moved the branch onto trunk.
+Each branch is rebased from its **fork point**: the commit after which its own commits start. gx takes the parent's tip from before the sync, or the `parent_head` it recorded the last time the branch was stacked, synced or retargeted, whichever the branch still contains and is newer. After a sync that stopped, it may also use what that sync knew (see [Running gx sync again](#running-gx-sync-again)). This keeps a branch's own commits and nothing else, even when its parent was amended, rebased or retargeted since, and drops a merged parent's commits after `gx nuke` or `gx sweep` moved the branch onto trunk.
 
 ### `--update-refs` (Git 2.38+)
 
@@ -296,9 +296,51 @@ Error: feature/auth changed since the sync stopped and does not contain main. Ru
 
 ### Running gx sync again
 
-Running plain `gx sync` again also works: it plans the sync afresh from the stack config. If the stopped sync's state is still there, gx also weighs what that sync knew about each branch: the commit it left the branch's parent on (where the branch sits once you finish its rebase) and the fork point it planned for the branch (still under it if you aborted the rebase). Of these and the `parent_head` in the stack config, the newest one the branch still contains is its fork point. So when you amend or reset a parent after the sync stopped, the commit you replaced or dropped doesn't come back as the child's own, whether you finished the child's rebase or aborted it. If the new sync stops too, its saved state carries those fork points on, so this holds however many times the sync stops.
+Running plain `gx sync` again also works. It plans the sync afresh, with the same two candidates for each branch's fork point as any other sync: the parent's current tip and the `parent_head` in the stack config. The newer one the branch still contains wins, or the merge base with the parent when it contains neither.
+
+The stopped sync may know of a later commit that was the parent's: the one it left the parent on, when you finished the branch's rebase, or the fork point it planned, when you aborted the rebase or the sync never got to the branch. gx uses that commit instead only when all of this holds:
+
+- The stopped sync was rebasing this branch onto the same parent, and hadn't finished it.
+- The stack config has the same parent and `parent_head` for the branch as when the sync stopped.
+- The reflogs of the branch and of its parent start with the entries they had then. Git deletes a branch's reflog along with the branch, so one that was deleted and made again, or renamed to this name, doesn't pass.
+- The branch still contains the commits it had then, or the result of the rebase you finished.
+- The commit is a descendant of the fork point gx would use otherwise.
+
+If anything doesn't match, gx ignores what the stopped sync knew. At worst, a commit you dropped from the parent then comes back on the child. `gx nuke`, `gx sweep`, `gx retarget` and `gx stack` also remove the branches they delete, move or create from what later syncs may use.
+
+So when you drop a commit from a parent after the sync stopped, it doesn't come back as the child's own, however many times the sync stops. gx says which commits it leaves out because of this, and where the branch was. Here a sync stopped at `feature/tests`. After finishing that rebase, you dropped `Log every request` from `feature/auth`:
+
+```
+$ gx sync
+
+Syncing stack: main -> feature/auth -> feature/tests
+
+WARN Leaving out of feature/tests 1 commit that feature/auth no longer has:
+    55bb463 Log every request
+  feature/tests was on ba56b353fd4a323033fe621ba8637c5fa825f890. To get that back: git branch <name> ba56b353fd4a323033fe621ba8637c5fa825f890
+> Rebasing branch by branch (--onto): feature/tests is not based on the current feature/auth.
+  Rebasing stack (using --onto)...
+OK Rebased feature/auth
+OK Rebased feature/tests
+
+  Pushing updated branches...
+OK Pushed feature/auth
+OK Pushed feature/tests
+
+OK Stack sync complete. 2 branches updated.
+```
+
+`gx sync --dry-run` lists them as `Leave out of feature/tests 1 commit that feature/auth no longer has:`, and `gx sync --continue` prints the same warning when it leaves commits out of a branch for this reason.
 
 When a commit of the child depends on the one you dropped (it edits a file that commit adds, say), the child's rebase conflicts instead, and you decide what to keep.
+
+### Syncing another stack after a stop
+
+gx saves the state of one stopped sync per worktree. A sync of other branches that finishes leaves it alone, so `gx sync --continue` still works afterwards, as long as the root and the branches the stopped sync had finished are still where it left them. If the other sync stops too, its state takes the place of the first:
+
+```
+WARN This replaces the stopped sync of main -> feature/auth -> feature/tests: gx sync --continue can't finish that one any more. Run gx sync on it again after this one.
+```
 
 ### When a sync fails before rebasing
 
