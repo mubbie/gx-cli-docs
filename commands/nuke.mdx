@@ -78,7 +78,7 @@ gx nuke includes several safety measures:
 <Note>
 Deleting a branch that has children in the stack moves those children onto the deleted branch's parent in the stack config, so they stay in `gx graph`, `gx sync` and `gx up`/`gx down`. Nuke doesn't rebase them. What the next `gx sync` or `gx retarget` does with the deleted branch's commits depends on whether they landed:
 
-- **Merged** (by merge, rebase or squash): the children's next `gx sync` skips those commits when they add nothing to the new parent. They can conflict if several of them, or later commits on the new parent, change the same lines. If the new parent is the trunk, `gx retarget <child> <trunk>` leaves them out; otherwise run `git rebase --skip` for each, then `gx sync --continue`.
+- **Merged** (by merge, rebase or squash): the children's next `gx sync` skips those commits when they add nothing to the new parent. They can conflict if several of them, or later commits on the new parent, change the same lines. To avoid that, run `gx retarget <child> <new-parent>` before you sync: it moves only the child's own commits. gx looks for the merged commits in the local new parent and in `origin/<new-parent>` as last fetched, so run `git fetch` before you nuke a branch that was just merged.
 - **Not merged**: the children keep those commits, so nothing is lost. To drop them instead, retarget each child *before* nuking: `gx retarget <child> <new-parent>`, then `gx nuke <branch>`.
 </Note>
 

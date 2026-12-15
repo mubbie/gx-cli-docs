@@ -116,6 +116,7 @@ gx stores stack relationships in `.git/gx/stack.json`:
 |-------|-------------|
 | `branches.<name>.parent` | The parent branch name |
 | `branches.<name>.parent_head` | The parent's HEAD SHA when the relationship was last synced |
+| `branches.<name>.landed_parent` | Only after `gx nuke` or `gx sweep` deleted a merged parent: that parent's name. `gx retarget` leaves its commits out of the branch |
 | `branches.<name>.pr_number` | PR number (optional, for future use) |
 | `metadata.main_branch` | The trunk branch name |
 | `metadata.last_updated` | Timestamp of last config update |

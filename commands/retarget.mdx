@@ -120,6 +120,8 @@ If a rebase conflict occurs during retargeting:
 ```
 ERROR Rebase conflict encountered
 
+  Stopped at commit: 8be41a7 Add login form
+
   Conflicting files:
     src/auth.go
 
@@ -133,11 +135,14 @@ ERROR Rebase conflict encountered
 Running the same `gx retarget` again after `git rebase --continue` finishes the job: it sees the branch already sits on the target, then pushes, updates the stack config and retargets the PR.
 
 <Accordion title="Details">
-- The fork point is the old parent's tip or the recorded `parent_head`, whichever the branch still contains and is newer. Commits up to it count as the old parent's and stay behind
+- The fork point is the old parent's tip or the recorded `parent_head`, whichever the branch still contains and is newer. Commits up to it count as the old parent's and are left out of the branch
 - If the branch contains neither, gx uses its merge base with the old parent. If it has no recorded parent, gx uses the merge base with the new target and prints a warning
-- If the new target already is the branch's parent, gx prints `> <branch> is already based on <target>. Nothing to do.` The exception is a trunk target that the commits up to `parent_head` have landed in. So after `gx nuke` or `gx sweep` moved a branch onto trunk because its parent merged, `gx retarget <branch> main` still leaves the merged commits out, even though the stack config already says `main`
+- If the new target already is the branch's parent, gx prints `> <branch> is already based on <target>. Nothing to do.` The exception is a branch that `gx nuke` or `gx sweep` moved there because its old parent was merged and deleted. gx notes that in the stack config as `landed_parent`, and the next `gx retarget <branch> <target>` still leaves the old parent's commits out. `gx sync` and `gx retarget` clear the note
+- If a squash-merged parent is reverted on trunk later, `gx retarget <branch> main` still leaves the parent's commits out, because they count as merged. `gx sync` keeps them in the branch
+- If the branch already has its own commits on top of the target, gx doesn't rebase it. It only pushes, updates the stack config and retargets the PR
+- A rebase leaves out merge commits, so a change made only in a merge commit (such as a conflict resolution) is lost, as with plain `git rebase`
 - The rebase uses `origin/<new-target>` whenever it exists, so a stale local trunk doesn't matter. If your local target has commits you haven't pushed, the branch doesn't get them until the next `gx sync`, which moves it onto the local target. Push the target first to avoid the extra step
 - The tip of your local target is recorded as the branch's new `parent_head`. If your local target is behind the remote, a later `gx retarget` to another branch may count the commits only the remote had as the branch's own. Pull the target and run `gx sync` first
-- If you moved a commit from a parent to a child that was already stacked on it, run `gx sync` before you retarget the child to another branch. Until then `parent_head` still covers that commit, and `gx retarget` leaves it behind as the old parent's
+- If you moved a commit from a parent to a child that was already stacked on it, run `gx sync` before you retarget the child to another branch. Until then `parent_head` still covers that commit, and `gx retarget` leaves it out of the child as the old parent's. If the old parent doesn't have it any more either, no branch does
 - The rebase runs with `--no-update-refs`, so a `rebase.updateRefs` setting in your git config can't move other branches
 </Accordion>

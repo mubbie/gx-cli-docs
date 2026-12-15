@@ -200,6 +200,8 @@ OK Rebased feature/auth
 OK Rebased feature/dashboard
 ERROR Rebase conflict encountered
 
+  Stopped at commit: 5f0c2d1 Add auth tests
+
   Conflicting files:
     shared.go
 
@@ -232,6 +234,8 @@ Syncing stack: main -> feature/auth -> feature/tests
 > A commit conflicts. Rebasing branch by branch (--onto) to stop in the branch it belongs to.
   Rebasing stack (using --onto)...
 ERROR Rebase conflict encountered
+
+  Stopped at commit: 8be41a7 Add login form
 
   Conflicting files:
     shared.go
@@ -350,14 +354,21 @@ git rebase --onto feature/auth <dropped commit> feature/tests
 gx sync
 ```
 
+If more branches are stacked on the child, they have the commit too. In a linear stack, rebase the top branch with `--update-refs` (Git 2.38 or later), which moves the ones in between along:
+
+```bash
+git rebase --update-refs --onto feature/auth <dropped commit> feature/top
+gx sync
+```
+
 ### When a parent changes
 
 The same applies when no sync has stopped. After you change a parent that has children, the next `gx sync` replays what the child still has:
 
 - **You dropped a commit:** it comes back in the child. Remove it there too, as shown above.
-- **You amended a commit's content:** the old version usually conflicts with the new one, and the sync stops in the child. Run `git rebase --skip` to leave the old version out, then `gx sync --continue`.
+- **You amended a commit's content:** the old version usually conflicts with the new one, and the sync stops in the child. Look at `Stopped at commit:` in gx's output. If it names the old version of the amended commit, run `git rebase --skip` to leave it out. If it names one of the child's own commits, resolve the conflict instead: skipping would drop that commit from the child. The rebase can stop more than once, so check each time with `git log -1 REBASE_HEAD`. When it is done, run `gx sync --continue`.
 - **You only amended the message:** git sees that the change is already there and skips it.
-- **The parent was squash-merged and deleted with `gx nuke` or `gx sweep`:** its old commits are skipped when they add nothing to trunk. They can conflict if several of them, or later commits on trunk, change the same lines. Use `gx retarget <child> main` to move only the child's own commits.
+- **The parent was squash-merged and deleted with `gx nuke` or `gx sweep`:** its old commits are skipped when they add nothing to trunk. They can conflict if several of them, or later commits on trunk, change the same lines. To avoid that, run `gx retarget <child> main` instead of `gx sync`: it moves only the child's own commits.
 
 ### Syncing another stack after a stop
 
